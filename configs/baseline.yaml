@@ -1,0 +1,61 @@
+# Baseline pipeline configuration.
+#
+# This file controls how raw CGM data is windowed and how the simple baseline
+# models are fit. Values are conservative defaults aligned with the protocol
+# described in docs/methodology.md and docs/evaluation-protocol.md, but they
+# are NOT clinically prescriptive — they should be reviewed for any new
+# dataset or protocol.
+
+run:
+  name: "baseline_v0"
+  seed: 20260509
+  log_level: "INFO"
+
+data:
+  # Path to a CSV/parquet that follows the data contract in docs/data-card-template.md.
+  # Left null on purpose: the repository does not ship patient data.
+  path: null
+  format: "csv"           # one of: csv, parquet
+  timestamp_column: "timestamp"
+  patient_column: "patient_id"
+  glucose_column: "glucose_value"
+  glucose_units: "mg/dL"  # mg/dL or mmol/L; mmol/L is converted internally.
+
+preprocessing:
+  expected_sampling_minutes: 5
+  resample: true
+  resample_method: "linear"     # linear, nearest, none
+  max_gap_minutes_for_interpolation: 15
+  drop_duplicate_timestamps: true
+  sort_within_patient: true
+
+windowing:
+  lookback_minutes: 120
+  horizon_minutes: [30, 60]
+  stride_minutes: 5
+  min_lookback_coverage: 0.8    # fraction of expected lookback samples that must be present
+  min_horizon_coverage: 0.8     # fraction of expected horizon samples that must be present
+
+splitting:
+  strategy: "patient_grouped"   # patient_grouped, temporal_per_patient, random_window
+  n_folds: 5
+  test_fraction: 0.2
+  validation_fraction: 0.1
+  group_by: "patient_id"
+
+baselines:
+  persistence:
+    enabled: true
+  rolling_mean:
+    enabled: true
+    window_minutes: 30
+  linear_regression:
+    enabled: true
+    feature_set: "portable"     # portable or rich; see docs/methodology.md
+  random_forest:
+    enabled: false
+    n_estimators: 200
+    max_depth: 8
+
+state_definitions_path: "configs/state_definitions.yaml"
+evaluation_config_path: "configs/evaluation.yaml"

@@ -1,0 +1,71 @@
+# State definitions for state-conditioned evaluation.
+#
+# IMPORTANT: state thresholds are NOT clinically universal. They depend on
+# protocol, dataset, and patient population. The defaults here are reasonable
+# starting points, drawn from the discussion in docs/methodology.md and the
+# accompanying research write-up. They MUST be reviewed and adjusted before
+# being used in any new study.
+#
+# A given prediction window can be tagged with multiple states simultaneously
+# (e.g. "rising" + "post_meal" + "high_variability"). Each tag is computed
+# independently from the lookback window ending at prediction time t.
+
+# Glucose units assumed throughout this file.
+glucose_units: "mg/dL"
+
+# Slope is computed in mg/dL per minute over `slope_window_minutes` ending at t.
+slope_window_minutes: 15
+
+# Minimum and maximum slope thresholds.
+slope_thresholds:
+  stable_max_abs_slope: 1.0          # |slope| <= 1 mg/dL/min => stable
+  rising_min_slope: 1.0              # 1 < slope < rapid_rise => rising
+  falling_max_slope: -1.0            # rising's mirror; slope < -1 => falling
+  rapid_rise_min_slope: 2.0          # slope >= 2 mg/dL/min => rapid_rise
+  rapid_fall_max_slope: -2.0         # slope <= -2 mg/dL/min => rapid_fall
+
+# Hypo / hyper risk *context* tags (derived from the lookback window only).
+# These are NOT the future risk labels -- those are configured under
+# evaluation.yaml -> risk_targets. These tags describe the present state.
+risk_context:
+  hypo_recent:
+    enabled: true
+    threshold_mg_dl: 70
+    lookback_minutes: 60
+  hyper_recent:
+    enabled: true
+    threshold_mg_dl: 180
+    lookback_minutes: 60
+  post_hypo_recovery_minutes: 60     # window after a hypo episode resolves
+
+# Variability tags use rolling standard deviation of glucose.
+variability:
+  window_minutes: 60
+  high_threshold_sd_mg_dl: 30        # SD > 30 mg/dL/hour => high_variability
+
+# Meal context: a window is "post_meal" if a logged carb event occurred within
+# the last `post_meal_minutes` and the carbs exceed the threshold. If carbs are
+# not logged in the dataset, this tag is silently omitted (validator warns).
+meal:
+  post_meal_minutes: 180
+  min_carbs_grams: 10
+
+# Activity context: post-exercise tag if an activity event occurred within
+# `post_activity_minutes`. Optional; omitted if dataset lacks activity fields.
+activity:
+  post_activity_minutes: 240
+
+# Circadian / temporal context. Hours are local time as represented in the
+# timestamp column.
+circadian:
+  overnight_start_hour: 23
+  overnight_end_hour: 7              # exclusive; i.e. 23:00 -> 07:00
+
+# Sensor / data-quality context.
+sensor_quality:
+  # If the lookback window has more than `max_missing_fraction` missing or
+  # imputed values, the window is tagged "missing_context".
+  max_missing_fraction: 0.20
+  # If a sensor warm-up flag is present in the lookback window, tag warm_up.
+  warm_up_flag_column: "sensor_quality"
+  warm_up_value: "warmup"
